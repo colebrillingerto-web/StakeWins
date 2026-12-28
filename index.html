@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GE flip watch</title>
+<meta name="claude:search" content="A phone app for flipping items on the Old School RuneScape Grand Exchange. Press Refresh to pull prices, see items ranked by a pluggable JavaScript algorithm, open price charts, keep a watchlist with targets, log trades and check how past picks turned out. White and deep teal, with a bottom tab bar. Also called a GE tracker, flip finder or merchanting tool.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flip watch">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a1315);--ink:light-dark(#0c1a1d,#eaf3f4);--mute:light-dark(#55676c,#97abb0);--line:light-dark(#e2e9ea,#1e2e32);--soft:light-dark(#f0f5f5,#132124);--field:light-dark(#0d4f5c,#0c3943);--accent:light-dark(#0a6b7d,#66cddd);--on:light-dark(#fff,#06211f);--bad:light-dark(#c22b2b,#ff9090)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+h2{font-size:22px;line-height:1.2;letter-spacing:-.02em}
+.wrap{max-width:760px;margin:auto;padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right))}
+.mute{color:var(--mute)}.small{font-size:14px}.up{color:var(--accent)}.down{color:var(--bad)}
+.btn{min-height:48px;padding:0 20px;border-radius:14px;background:var(--accent);color:var(--on);font-weight:600;width:100%}
+.btn.alt{background:var(--soft);color:var(--ink)}
+.btn:disabled{opacity:.5}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--field);color:#fff;padding-top:calc(env(safe-area-inset-top) + 12px)}
+.bar{display:flex;align-items:center;gap:8px}
+.bar h1{font-size:28px;line-height:1.1;letter-spacing:-.03em;flex:1}
+.ic{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+#refresh{display:flex;align-items:center;gap:8px;height:44px;padding:0 18px 0 14px;border-radius:22px;background:#fff;color:#0d4f5c;font-weight:650}
+#refresh:disabled{opacity:.8}
+#refresh.busy svg{animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#status{font-size:14px;color:#c3dde2;padding:4px 0 14px}
+#hero{display:block;width:100%;text-align:left;color:#fff;padding:6px 0 22px}
+#hero .n{font-size:18px;font-weight:600}
+#hero .big{font-size:clamp(46px,15vw,72px);font-weight:700;letter-spacing:-.05em;line-height:1.05}
+#hero .sub{color:#c3dde2;font-size:14px}
+#hero svg{display:block;width:100%;height:112px;margin:12px 0}
+#hero .ps{display:flex;gap:28px}#hero .ps b{display:block;font-size:20px;letter-spacing:-.02em}
+</style>
+<header><div class="wrap">
+  <div class="bar"><h1 id="title">Flips</h1>
+    <button class="ic" data-act="search" aria-label="Search items"><svg class="i"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg></button>
+    <button class="ic" data-act="settings" aria-label="Settings"><svg class="i"><path d="M3 7h9m6 0h3M3 16h3m6 0h9"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="16" r="2.6"/></svg></button>
+    <button id="refresh" data-act="refresh"><svg class="i"><path d="M19 8a8 8 0 1 0 1 5"/><path d="M20 3v5h-5"/></svg><span>Refresh</span></button>
+  </div>
+  <div id="status" role="status">Loading</div>
+  <div id="heroBox"></div>
+</div></header>
+
+<style>
+main{padding:18px 0 calc(env(safe-area-inset-bottom) + 104px)}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:-18px;padding:0 18px 10px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:44px;padding:0 16px;border-radius:22px;background:var(--soft);font-size:15px;font-weight:550;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.note{background:var(--soft);border-radius:14px;padding:13px 15px;font-size:14px;margin-bottom:14px}
+.note.err{color:var(--bad)}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:13px 0;border-bottom:1px solid var(--line)}
+.tile{width:40px;height:40px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-weight:650;color:var(--accent);overflow:hidden}
+.tile img{max-width:30px;max-height:30px;image-rendering:pixelated}
+.row b{display:block;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.row .s{font-size:14px;color:var(--mute)}
+.row .r{text-align:right}.row .r b{font-size:17px;letter-spacing:-.02em}
+.empty{padding:44px 12px;text-align:center}.empty p{color:var(--mute);margin:8px auto 20px;max-width:36ch}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-bottom:18px}
+.stats b,.kv b{display:block;font-size:20px;letter-spacing:-.03em}.stats span,.kv span{font-size:13px;color:var(--mute)}
+.big2{font-size:52px;font-weight:700;letter-spacing:-.05em;line-height:1.1}
+section h2{margin:22px 0 6px}section h2:first-child{margin-top:0}
+#code{width:100%;height:46vh;min-height:280px;border:1px solid var(--line);border-radius:14px;background:var(--soft);padding:14px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;white-space:pre;overflow:auto;resize:vertical}
+pre{overflow-x:auto;background:var(--soft);border-radius:14px;padding:14px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;margin:10px 0}
+summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav div{display:grid;grid-template-columns:repeat(5,1fr);max-width:760px;margin:auto}
+nav button{min-height:60px;display:grid;place-items:center;align-content:center;gap:3px;font-size:13px;color:var(--mute)}
+nav button[aria-current=page]{color:var(--accent);font-weight:650}
+</style>
+<main class="wrap" id="view"></main>
+<nav aria-label="Sections"><div id="tabs"></div></nav>
+
+<style>
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:760px;max-height:92%;background:var(--bg);color:var(--ink);border-radius:24px 24px 0 0;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#0008}
+dialog[open]{animation:rise .24s ease-out}@keyframes rise{from{transform:translateY(40px);opacity:.4}}
+.sh{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;gap:10px;padding:14px 18px 10px;z-index:2}
+.sh h2{flex:1;overflow-wrap:anywhere}.sh .ic{background:var(--soft)}
+.sb{padding:4px 18px calc(env(safe-area-inset-bottom) + 24px)}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px;padding:16px 0}
+.chart{height:210px;width:100%;display:block;touch-action:pan-y}
+#scrub{min-height:22px;font-size:14px;color:var(--mute)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--soft);border-radius:13px;padding:3px;margin:10px 0}
+.seg button{min-height:44px;border-radius:11px;font-size:15px;font-weight:550}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px #0003}
+label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0}
+label.f input,label.f select,label.f textarea{display:block;width:100%;min-height:48px;margin-top:5px;border:1px solid var(--line);border-radius:13px;background:var(--soft);color:var(--ink);padding:0 14px;font-size:17px}
+label.f textarea{padding:12px 14px;height:110px;font-size:16px}
+#toast{position:fixed;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom) + 76px);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;min-height:48px;display:flex;align-items:center;gap:12px;z-index:9;width:max-content;max-width:calc(100% - 32px);font-size:15px}
+#toast[hidden]{display:none}#toast button{min-height:44px;padding:0 12px;font-weight:700}
+</style>
+<dialog id="sheet" aria-labelledby="sheetT"><div class="sh"><h2 id="sheetT"></h2><button class="ic" data-act="close" aria-label="Close"><svg class="i"><path d="m5 5 12 12M17 5 5 17"/></svg></button></div><div class="sb" id="sheetB"></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+/* ───────── helpers ───────── */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const nowS = () => Math.floor(Date.now() / 1000);
+const full = n => n == null || !isFinite(n) ? '–' : Math.round(n).toLocaleString('en-US');
+const gp = n => {
+  if (n == null || !isFinite(n)) return '–';
+  const a = Math.abs(n), s = n < 0 ? '−' : '';
+  const f = (v, u) => s + (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/\.0+$|(\.\d)0$/, '$1') + u;
+  return a >= 999.5e6 ? f(a / 1e9, 'B') : a >= 999.5e3 ? f(a / 1e6, 'M') : a >= 1e4 ? f(a / 1e3, 'K') : s + full(a);
+};
+const plus = n => (n > 0 ? '+' : '') + gp(n);
+const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : '';
+const parseGp = s => {
+  const m = String(s).trim().toLowerCase().replace(/[, ]/g, '').match(/^(\d*\.?\d+)(k|m|b)?(gp)?$/);
+  return m ? Math.round(m[1] * ({k: 1e3, m: 1e6, b: 1e9}[m[2]] || 1)) : null;
+};
+const ago = s => s == null ? 'never' : s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : Math.floor(s / 86400) + 'd ago';
+const when = ms => new Date(ms).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const hash = s => { let h = 5381; for (const c of s) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+
+/* ───────── GE tax: 2%, rounded down, max 5M per item. A few items are exempt. ───────── */
+const EXEMPT = new Set(['old school bond', 'chisel', 'gardening trowel', 'glassblowing pipe', 'hammer', 'needle', 'pestle and mortar', 'rake', 'saw', 'secateurs', 'seed dibber', 'shears', 'spade', 'watering can(0)']);
+const taxOf = (price, exempt) => exempt ? 0 : Math.min(5e6, Math.floor(price * 0.02));
+
+/* ───────── starter algorithm: replace it in the Algorithm tab ───────── */
+const STARTER = `// Runs once per item. Return null to skip it.
+function score(item, ctx) {
+  const { low, high, lowAge, highAge, h1, d1, limit } = item;
+
+  // Both prices must be fresh (under 1 hour old)
+  if (!low || !high || lowAge > 3600 || highAge > 3600) return null;
+
+  // Profit per item after tax
+  const net = high - ctx.tax(high, item) - low;
+  if (net <= 0) return null;
+
+  // Need real trading on both sides
+  const daily = Math.min(d1.highVol, d1.lowVol);
+  if (daily < 20) return null;
+
+  // How many could realistically fill in 4 hours
+  const qty = Math.floor(Math.min(limit || 100, ctx.cash / low, daily / 6 * 0.2));
+  if (qty < 1) return null;
+
+  // Trust the margin less if the last hour didn't show it
+  const hourNet = h1.avgHigh && h1.avgLow
+    ? h1.avgHigh - ctx.tax(h1.avgHigh, item) - h1.avgLow : 0;
+  const steady = Math.max(0, Math.min(1, hourNet / net));
+
+  return { score: net * qty * steady, buy: low, sell: high, qty };
+}
+`;
+
+/* ───────── saved state ───────── */
+const KEY = 'geflip:v1';
+const DEF = {cash: 1e7, who: 'all', minRoi: 0, minVol: 0, maxPrice: 0, sort: 'score', watch: [], trades: [], picks: [], algo: STARTER, draft: null, algoName: 'Starter'};
+const clean = o => {
+  const s = {...DEF, ...(o && typeof o === 'object' ? o : {})};
+  for (const k of ['watch', 'trades', 'picks']) if (!Array.isArray(s[k])) s[k] = [];
+  for (const k of ['cash', 'minRoi', 'minVol', 'maxPrice']) s[k] = +s[k] || 0;
+  if (typeof s.algo !== 'string') s.algo = STARTER;
+  return s;
+};
+let S = clean();
+try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch {}
+let warned = false;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { if (!warned) { warned = true; toast("This browser isn't saving your data"); } } };
+
+const idb = (mode, fn) => new Promise((res, rej) => {
+  const o = indexedDB.open('geflip', 1);
+  o.onupgradeneeded = () => o.result.createObjectStore('kv');
+  o.onerror = () => rej(o.error);
+  o.onsuccess = () => { const t = o.result.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => { res(r.result); o.result.close(); }; t.onerror = () => rej(t.error); };
+});
+const kvGet = k => idb('readonly', s => s.get(k)).catch(() => null);
+const kvSet = (k, v) => idb('readwrite', s => s.put(v, k)).catch(() => null);
+
+/* ───────── prices ───────── */
+const PREVIEW = /claude/.test(location.hostname);
+const API = 'https://prices.runescape.wiki/api/v1/osrs/';
+const get = async path => {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);
+  try {
+    const r = await fetch(API + path, {signal: c.signal});
+    if (!r.ok) throw new Error('Price feed answered ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+};
+let items = [], byId = new Map(), dataAt = 0, live = false, ranked = [], algoErr = '', loadErr = '', busy = false, tab = 'flips', shown = 40;
+const series = new Map();
+
+const agg = x => ({avgHigh: x?.avgHighPrice ?? null, avgLow: x?.avgLowPrice ?? null, highVol: x?.highPriceVolume ?? 0, lowVol: x?.lowPriceVolume ?? 0});
+const build = ({map, latest, m5, h1, d1, at}) => {
+  const t = Math.floor(at / 1000);
+  items = map.filter(m => latest[m.id]).map(m => {
+    const p = latest[m.id], a1 = agg(h1?.[m.id]);
+    const day = d1 ? agg(d1[m.id]) : {...a1, highVol: a1.highVol * 24, lowVol: a1.lowVol * 24};
+    return {id: m.id, name: m.name, members: !!m.members, limit: m.limit ?? null, highalch: m.highalch ?? null, icon: m.icon, examine: m.examine || '', exempt: EXEMPT.has(m.name.toLowerCase()),
+      low: p.low, high: p.high, lowAge: p.lowTime ? Math.max(0, t - p.lowTime) : null, highAge: p.highTime ? Math.max(0, t - p.highTime) : null,
+      m5: agg(m5?.[m.id]), h1: a1, d1: day};
+  });
+  byId = new Map(items.map(i => [i.id, i])); dataAt = at;
+};
+
+/* Made-up prices so the app can be tried where the live feed is blocked */
+const SAMPLE = [[4151,'Abyssal whip',1,70,1312000,1361000,9200,72000],[560,'Death rune',0,25000,171,178,9100000,108],[565,'Blood rune',1,25000,268,279,8200000,240],[561,'Nature rune',0,18000,118,122,6400000,108],[453,'Coal',0,13000,148,154,7100000,27],[2363,'Runite bar',0,10000,11480,11790,310000,3000],[1515,'Yew logs',0,12000,241,253,2100000,96],[1513,'Magic logs',1,12000,1012,1049,890000,192],[385,'Shark',1,10000,782,811,1900000,180],[3144,'Cooked karambwan',1,10000,611,634,2400000,264],[6685,'Saradomin brew(4)',1,2000,7910,8240,410000,120],[3024,'Super restore(4)',1,2000,9480,9870,520000,144],[2434,'Prayer potion(4)',1,2000,8120,8390,610000,230],[12695,'Super combat potion(4)',1,2000,11300,11820,280000,204],[536,'Dragon bones',1,7500,2130,2196,980000,0],[1127,'Rune platebody',0,70,38100,38720,21000,39000],[11840,'Dragon boots',1,70,151000,158400,6100,12000],[6585,'Amulet of fury',1,8,2210000,2291000,2100,121200],[11832,'Bandos chestplate',1,8,20900000,21840000,640,162000],[11834,'Bandos tassets',1,8,22300000,23210000,720,165000],[11802,'Armadyl godsword',1,8,9240000,9630000,810,750000],[13652,'Dragon claws',1,8,48100000,50100000,390,123000],[257,'Ranarr weed',1,11000,6840,7065,390000,15],[3000,'Snapdragon',1,11000,8910,9170,260000,35],[1777,'Bow string',1,13000,96,101,3100000,6],[892,'Rune arrow',0,11000,61,65,2900000,240]];
+const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const loadSample = () => {
+  const at = Date.now(), t = nowS(), L = {}, H = {}, D = {};
+  const map = SAMPLE.map(([id, name, m, limit, low, high, v, highalch]) => {
+    const r = rnd(id + 7);
+    L[id] = {low, high, lowTime: t - Math.floor(r() * 900), highTime: t - Math.floor(r() * 900)};
+    const k = .994 + r() * .006;
+    H[id] = {avgHighPrice: Math.round(high * k), avgLowPrice: Math.round(low * (1 + r() * .006)), highPriceVolume: Math.round(v / 50), lowPriceVolume: Math.round(v / 46)};
+    D[id] = {avgHighPrice: Math.round(high * .995), avgLowPrice: Math.round(low * .996), highPriceVolume: Math.round(v * .48), lowPriceVolume: Math.round(v * .52)};
+    return {id, name, members: !!m, limit, highalch};
+  });
+  build({map, latest: L, m5: H, h1: H, d1: D, at}); live = false;
+};
+const STEP = {'5m': 300, '1h': 3600, '6h': 21600, '24h': 86400};
+const sampleSeries = (it, step) => {
+  const r = rnd(it.id * 31 + STEP[step]), n = 180, out = []; let w = 0;
+  const t = nowS(), gap = it.high - it.low;
+  for (let i = 0; i < n; i++) { const g = gap * (.7 + r() * .5); out.unshift({t: t - i * STEP[step], low: Math.round(it.low * (1 + w)), high: Math.round(it.low * (1 + w) + (i ? g : gap)), lowVol: 100, highVol: 100}); w += (r() - .5) * .006 * Math.sqrt(STEP[step] / 300) / 1.6; w *= .97; }
+  return out;
+};
+const history = async (it, step) => {
+  if (!live) return sampleSeries(it, step);
+  const k = it.id + step, c = series.get(k);
+  if (c && Date.now() - c.at < 240000) return c.d;
+  const d = (await get('timeseries?timestep=' + step + '&id=' + it.id)).data.map(p => ({t: p.timestamp, high: p.avgHighPrice, low: p.avgLowPrice, highVol: p.highPriceVolume, lowVol: p.lowPriceVolume}));
+  series.set(k, {at: Date.now(), d});
+  return d;
+};
+
+/* ───────── algorithm runner: your code runs in its own worker, with a time limit ───────── */
+const RUN = `
+;(()=>{const tax=(p,i)=>i&&i.exempt?0:Math.min(5e6,Math.floor(p*0.02));
+const norm=r=>r==null||r===false?null:typeof r==='number'?{score:r}:r;
+onmessage=async e=>{const{kind,items,ctx}=e.data;ctx.tax=tax;try{
+ if(typeof score!=='function')throw new Error('Name your main function score(item, ctx)');
+ const out=[];
+ for(const x of items){const it=kind==='refine'?x.item:x;let r;
+  try{r=norm(await(kind==='refine'?refine(it,x.history,ctx,x.result):score(it,ctx)))}catch(err){throw new Error(err.message+' (on '+it.name+')')}
+  if(r&&Number.isFinite(+r.score))out.push({id:it.id,score:+r.score,buy:r.buy,sell:r.sell,qty:r.qty,note:r.note==null?'':String(r.note).slice(0,200)});}
+ postMessage({out,refine:typeof refine==='function'})}catch(err){postMessage({error:err.message})}}})()`;
+const runWorker = (code, msg) => new Promise((res, rej) => {
+  const url = URL.createObjectURL(new Blob([code + '\n' + RUN], {type: 'text/javascript'}));
+  let w; const end = (f, v) => { clearTimeout(t); w?.terminate(); URL.revokeObjectURL(url); f(v); };
+  const t = setTimeout(() => end(rej, new Error('It ran for over 10 seconds, so it was stopped')), 10000);
+  try { w = new Worker(url); } catch (e) { return end(rej, e); }
+  w.onmessage = e => e.data.error ? end(rej, new Error(e.data.error)) : end(res, e.data);
+  w.onerror = e => { e.preventDefault(); end(rej, new Error((e.message || 'The code could not run') + (e.lineno ? ' (line ' + e.lineno + ')' : ''))); };
+  w.postMessage(msg);
+});
+const good = v => Number.isFinite(+v) && +v > 0;
+const finish = r => {
+  const it = byId.get(r.id), buy = good(r.buy) ? Math.round(r.buy) : it.low, sell = good(r.sell) ? Math.round(r.sell) : it.high;
+  if (!good(buy) || !good(sell)) return null;
+  const can = Math.floor(Math.min(it.limit || Infinity, S.cash / buy));
+  const qty = Math.max(0, Math.min(can, good(r.qty) ? Math.floor(r.qty) : can));
+  const net = sell - taxOf(sell, it.exempt) - buy;
+  return {it, score: r.score, buy, sell, qty, net, roi: net / buy * 100, profit: net * qty, note: r.note};
+};
+const rank = async code => {
+  const ctx = {cash: S.cash, now: Math.floor(dataAt / 1000), membership: S.who};
+  let {out, refine} = await runWorker(code, {kind: 'score', items, ctx});
+  out.sort((a, b) => b.score - a.score);
+  if (refine && out.length) {
+    const top = out.slice(0, 20), packs = [];
+    for (let i = 0; i < top.length; i += 5) packs.push(...await Promise.all(top.slice(i, i + 5).map(async r => ({item: byId.get(r.id), result: r, history: await history(byId.get(r.id), '5m').catch(() => [])}))));
+    out = (await runWorker(code, {kind: 'refine', items: packs, ctx})).out.sort((a, b) => b.score - a.score);
+  }
+  return out.map(finish).filter(Boolean);
+};
+let runNo = 0;
+const rerank = async () => {
+  const n = ++runNo;
+  try { const r = await rank(S.algo); if (n === runNo) { ranked = r; algoErr = ''; } }
+  catch (e) { if (n === runNo) { ranked = []; algoErr = e.message; } }
+  if (n === runNo) draw();
+};
+
+/* ───────── track record: were past picks fillable? ───────── */
+const judge = (p, d) => {
+  const start = p.at / 1000, end = start + 86400, done = nowS() > end; let got = false;
+  for (const x of d) {
+    if (x.t < start || x.t > end) continue;
+    if (!got) { if (x.low != null && x.low <= p.buy) got = true; }
+    else if (x.high != null && x.high >= p.sell) return 'hit';
+  }
+  return done ? (got ? 'stuck' : 'nofill') : 'open';
+};
+const recordPicks = async () => {
+  const v = hash(S.algo);
+  for (const p of S.picks.filter(p => p.status === 'open').slice(0, 15)) {
+    const it = byId.get(p.id), age = Date.now() - p.at;
+    if (!it || age > 14 * 864e5) { p.status = 'unknown'; continue; }
+    try { p.status = judge(p, await history(it, age < 28 * 36e5 ? '5m' : '1h')); } catch {}
+  }
+  const last = Math.max(0, ...S.picks.filter(p => p.v === v).map(p => p.at));
+  if (!algoErr && Date.now() - last > 18e5) {
+    const open = new Set(S.picks.filter(p => p.status === 'open' && p.v === v).map(p => p.id));
+    for (const r of visible().slice(0, 5)) if (r.net > 0 && !open.has(r.it.id)) S.picks.unshift({id: r.it.id, name: r.it.name, buy: r.buy, sell: r.sell, at: dataAt, v, algo: S.algoName, status: 'open'});
+  }
+  S.picks = S.picks.slice(0, 400); save();
+};
+
+/* ───────── refresh ───────── */
+const refresh = async () => {
+  if (busy) return;
+  busy = true; loadErr = ''; drawTop();
+  try {
+    let m = await kvGet('map');
+    const needMap = !m || Date.now() - m.at > 864e5;
+    const [map, latest, m5, h1, d1] = await Promise.all([needMap ? get('mapping') : m.d, get('latest'), get('5m').catch(() => null), get('1h'), get('24h').catch(() => null)]);
+    const snap = {map, latest: latest.data, m5: m5?.data, h1: h1.data, d1: d1?.data, at: Date.now()};
+    build(snap); live = true; series.clear();
+    if (needMap) kvSet('map', {at: Date.now(), d: map});
+    kvSet('snap', snap);
+    await rerank(); await recordPicks();
+    const hits = alerts().length;
+    toast(hits ? hits + (hits > 1 ? ' watchlist targets' : ' watchlist target') + ' hit' : 'Prices updated');
+  } catch (e) {
+    loadErr = live ? "Couldn't reach the price feed, so these are the last prices saved." : 'preview';
+    if (!live) { loadSample(); await rerank(); toast(PREVIEW ? 'Live prices are blocked in this preview' : "Couldn't reach live prices. Showing samples."); }
+  }
+  busy = false; draw();
+};
+
+/* ───────── views ───────── */
+const TABS = [['flips', 'Flips', '<path d="M3 16 9 10l4 4 7-8"/><path d="M15 6h5v5"/>'], ['watch', 'Watchlist', '<path d="M6 3h10v16l-5-4-5 4z"/>'], ['trades', 'Trades', '<path d="M4 8h14l-4-4M18 14H4l4 4"/>'], ['record', 'Record', '<circle cx="11" cy="11" r="8"/><path d="m7.5 11 2.5 2.5 4.5-5"/>'], ['algo', 'Algorithm', '<path d="m7 6-5 5 5 5m8-10 5 5-5 5"/>']];
+const icon = p => '<svg class="i">' + p + '</svg>';
+const tile = it => '<span class="tile">' + (live && it.icon ? '<img loading="lazy" alt="" data-l="' + esc(it.name[0]) + '" src="https://oldschool.runescape.wiki/images/' + encodeURIComponent(it.icon.replace(/ /g, '_')) + '">' : esc(it.name[0])) + '</span>';
+const row = (it, sub, big, small, c, act = 'item') => '<button class="row" data-act="' + act + '" data-id="' + esc(it.id) + '">' + tile(it) + '<span><b>' + esc(it.name) + '</b><span class="s">' + sub + '</span></span><span class="r"><b class="' + c + '">' + big + '</b><span class="s">' + small + '</span></span></button>';
+const empty = (h, p, b = '') => '<div class="empty"><h2>' + h + '</h2><p>' + p + '</p>' + b + '</div>';
+
+const vol = it => it.d1.highVol + it.d1.lowVol;
+const visible = () => {
+  const L = ranked.filter(r => r.qty > 0 && (S.who === 'all' || (S.who === 'f2p') === !r.it.members) && r.roi >= S.minRoi && vol(r.it) >= S.minVol && (!S.maxPrice || r.buy <= S.maxPrice));
+  const k = {score: r => r.score, profit: r => r.profit, roi: r => r.roi, vol: r => vol(r.it), net: r => r.net}[S.sort] || (r => r.score);
+  return L.sort((a, b) => k(b) - k(a));
+};
+const alerts = () => S.watch.filter(w => { const i = byId.get(w.id); return i && ((w.below && i.low && i.low <= w.below) || (w.above && i.high && i.high >= w.above)); });
+
+const drawTop = () => {
+  const b = $('refresh'); b.disabled = busy; b.classList.toggle('busy', busy); b.lastElementChild.textContent = busy ? 'Updating' : 'Refresh';
+  $('title').textContent = TABS.find(t => t[0] === tab)[1];
+  $('status').textContent = !dataAt ? 'Loading' : live ? 'Prices from ' + when(dataAt) : (PREVIEW ? 'Preview with made-up sample prices' : 'Made-up sample prices. Press Refresh to try again.');
+};
+let heroNo = 0;
+const drawHero = async () => {
+  const box = $('heroBox'), r = tab === 'flips' && visible()[0], n = ++heroNo;
+  if (!r) { box.innerHTML = ''; return; }
+  box.innerHTML = '<button id="hero" data-act="item" data-id="' + r.it.id + '"><span class="n">' + esc(r.it.name) + '</span><div class="big">' + plus(r.profit) + '</div><div class="sub">after tax, if ' + full(r.qty) + ' buy and sell</div><svg id="hs" aria-hidden="true"></svg><div class="ps"><span class="sub">Buy at<b>' + full(r.buy) + '</b></span><span class="sub">Sell at<b>' + full(r.sell) + '</b></span><span class="sub">Return<b>' + r.roi.toFixed(1) + '%</b></span></div></button>';
+  try {
+    const d = (await history(r.it, '5m')).slice(-120); if (n !== heroNo) return;
+    const s = $('hs'), W = s.clientWidth, H = 112, v = d.flatMap(p => [p.low, p.high]).filter(x => x != null); if (v.length < 4) return;
+    const lo = Math.min(...v), hi = Math.max(...v), t0 = d[0].t, t1 = d.at(-1).t, pt = k => d.filter(p => p[k] != null).map(p => ((p.t - t0) / (t1 - t0 || 1) * W).toFixed(1) + ',' + (6 + (hi - p[k]) / (hi - lo || 1) * (H - 12)).toFixed(1));
+    s.innerHTML = '<polygon points="' + pt('high').join(' ') + ' ' + pt('low').reverse().join(' ') + '" fill="#fff" opacity=".16"/><polyline points="' + pt('high').join(' ') + '" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><polyline points="' + pt('low').join(' ') + '" fill="none" stroke="#8ed6e2" stroke-width="2.4" stroke-linejoin="round"/>';
+  } catch {}
+};
+const banner = () => loadErr && loadErr !== 'preview' ? '<p class="note err">' + esc(loadErr) + '</p>' : '';
+
+const V = {
+  flips() {
+    const L = visible(), on = [S.minRoi > 0, S.minVol > 0, S.maxPrice > 0].filter(Boolean).length;
+    const sorts = {score: 'Algorithm score', profit: 'Total profit', roi: 'Return', net: 'Profit each', vol: 'Volume'};
+    return banner() + '<div class="chips"><button class="chip" data-act="settings">Cash ' + gp(S.cash) + '</button><button class="chip" data-act="settings">Sort: ' + sorts[S.sort] + '</button>' + [['all', 'All'], ['f2p', 'F2P'], ['p2p', 'Members']].map(([k, l]) => '<button class="chip" data-act="who" data-k="' + k + '" aria-pressed="' + (S.who === k) + '">' + l + '</button>').join('') + '<button class="chip" data-act="settings">Filters' + (on ? ' · ' + on : '') + '</button></div>' +
+      (algoErr ? '<p class="note err">Your algorithm stopped: ' + esc(algoErr) + '</p><button class="btn alt" data-act="tab" data-k="algo">Open algorithm</button>' :
+        !L.length ? empty(items.length ? 'No items pass' : 'Loading prices', items.length ? 'Nothing matches your algorithm, cash and filters right now.' : 'This takes a few seconds.', items.length ? '<button class="btn alt" data-act="settings">Change filters</button>' : '') :
+          L.slice(0, shown).map(r => row(r.it, full(r.buy) + ' → ' + full(r.sell) + (r.note ? '<br>' + esc(r.note) : ''), plus(r.profit), r.roi.toFixed(1) + '% · ' + gp(r.qty) + ' qty', cls(r.profit))).join('') + (L.length > shown ? '<p style="padding-top:16px"><button class="btn alt" data-act="more">Show more of ' + full(L.length) + '</button></p>' : ''));
+  },
+  watch() {
+    if (!S.watch.length) return banner() + empty('Nothing watched yet', 'Save items here and set a price to be flagged when you refresh.', '<button class="btn" data-act="search">Find an item</button>');
+    const hit = new Set(alerts().map(w => w.id));
+    return banner() + [...S.watch].sort((a, b) => hit.has(b.id) - hit.has(a.id)).map(w => {
+      const it = byId.get(w.id) || {id: w.id, name: w.name || 'Item ' + w.id}, net = it.high && it.low ? it.high - taxOf(it.high, it.exempt) - it.low : null;
+      const t = [w.below ? 'buy at ' + gp(w.below) : '', w.above ? 'sell at ' + gp(w.above) : ''].filter(Boolean).join(', ');
+      return row(it, full(it.low) + ' → ' + full(it.high) + '<br>' + (hit.has(w.id) ? '<strong class="up">Target hit: ' + t + '</strong>' : t ? 'Target: ' + t : 'No target set'), net == null ? '–' : plus(net), 'each, after tax', cls(net));
+    }).join('') + '<p style="padding-top:18px"><button class="btn alt" data-act="search">Add an item</button></p>';
+  },
+  trades() {
+    const O = S.trades.filter(t => !t.soldAt), C = S.trades.filter(t => t.soldAt).sort((a, b) => b.soldAt - a.soldAt);
+    if (!S.trades.length) return empty('No trades logged', 'Open an item and log what you bought. Your profit after tax adds up here.', '<button class="btn" data-act="search">Find an item</button>');
+    const pr = t => (t.sell - taxOf(t.sell, EXEMPT.has(t.name.toLowerCase())) - t.buy) * t.qty, made = C.reduce((s, t) => s + pr(t), 0), tied = O.reduce((s, t) => s + t.buy * t.qty, 0);
+    const paper = t => { const i = byId.get(t.item); return i?.high ? (i.high - taxOf(i.high, i.exempt) - t.buy) * t.qty : null; };
+    const it = t => byId.get(t.item) || {id: t.item, name: t.name};
+    const line = (t, sub, v, small) => { const i = it(t); return '<button class="row" data-act="trade" data-id="' + esc(t.id) + '">' + tile(i) + '<span><b>' + esc(t.name) + '</b><span class="s">' + sub + '</span></span><span class="r"><b class="' + cls(v) + '">' + (v == null ? '–' : plus(v)) + '</b><span class="s">' + small + '</span></span></button>'; };
+    const reset = t => { const m = Math.ceil((t.at + 144e5 - Date.now()) / 6e4); return m > 0 ? '<br>Buy limit resets in ' + (m > 59 ? Math.floor(m / 60) + 'h ' : '') + m % 60 + 'm' : ''; };
+    return '<p class="mute">Profit after tax</p><p class="big2 ' + cls(made) + '">' + plus(made) + '</p><div class="stats" style="padding-top:14px"><div><b>' + C.length + '</b><span>finished</span></div><div><b>' + (C.length ? Math.round(C.filter(t => pr(t) > 0).length / C.length * 100) + '%' : '–') + '</b><span>made money</span></div><div><b>' + gp(tied) + '</b><span>tied up</span></div></div><section>' +
+      (O.length ? '<h2>Holding</h2>' + O.map(t => line(t, full(t.qty) + ' at ' + full(t.buy) + reset(t), paper(t), 'if sold now')).join('') : '') +
+      (C.length ? '<h2>Finished</h2>' + C.map(t => line(t, full(t.qty) + ': ' + full(t.buy) + ' → ' + full(t.sell), pr(t), when(t.soldAt))).join('') : '') + '</section>';
+  },
+  record() {
+    const v = hash(S.algo), mine = S.picks.filter(p => p.v === v), done = mine.filter(p => ['hit', 'stuck', 'nofill'].includes(p.status)), n = s => done.filter(p => p.status === s).length;
+    if (!S.picks.length) return empty('No picks to check yet', 'Each live refresh saves your top 5 picks, at most every 30 minutes. Over the next 24 hours, refreshes check whether each one could have been bought and sold at its prices.');
+    const W = {hit: ['Bought and sold', 'up'], stuck: ['Bought, never sold', 'down'], nofill: ['Never bought', ''], open: ['Still checking', ''], unknown: ['Too old to check', '']};
+    return '<p class="mute">' + esc(S.algoName) + ': picks that worked within 24 hours</p><p class="big2">' + (done.length ? Math.round(n('hit') / done.length * 100) + '%' : '–') + '</p><div class="stats" style="padding-top:14px"><div><b>' + n('hit') + '</b><span>sold</span></div><div><b>' + n('stuck') + '</b><span>stuck</span></div><div><b>' + n('nofill') + '</b><span>never bought</span></div></div><p class="note">' + (done.length < 30 ? 'Only ' + done.length + ' checked so far. Wait for 30 or more before trusting the percentage. ' : '') + 'This uses 5-minute or hourly average prices, so it estimates fills and can\'t see your place in the queue. Changing the algorithm starts a new count.</p>' +
+      S.picks.slice(0, 60).map(p => row(byId.get(p.id) || p, full(p.buy) + ' → ' + full(p.sell), W[p.status][0], when(p.at), W[p.status][1])).join('');
+  },
+  algo() {
+    return '<section><label class="f">Name<input id="algoName" value="' + esc(S.algoName) + '" maxlength="40" autocomplete="off"></label><label class="small mute" for="code">JavaScript</label><textarea id="code" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off">' + esc(S.draft ?? S.algo) + '</textarea><p id="algoMsg" class="small" role="status" style="padding:10px 0;min-height:41px">' + (algoErr ? '<span class="down">' + esc(algoErr) + '</span>' : S.draft != null && S.draft !== S.algo ? 'You have changes that aren\'t in use yet.' : full(ranked.length) + ' of ' + full(items.length) + ' items pass.') + '</p><div class="two"><button class="btn alt" data-act="test">Test</button><button class="btn" data-act="use">Use this</button></div>' +
+      '<details><summary>What your code receives</summary><pre>' + esc(SPEC) + '</pre><button class="btn alt" data-act="copySpec">Copy this guide</button></details><details><summary>Go back to the starter</summary><p class="small mute" style="padding-bottom:12px">This replaces the code above.</p><button class="btn alt" data-act="starter">Load starter code</button></details></section>';
+  }
+};
+const SPEC = `Write: function score(item, ctx) { ... }
+It runs once per item on every refresh.
+
+item
+  id, name, members, limit (per 4h, or null)
+  low       last instant-sell price (your buy offer)
+  high      last instant-buy price (your sell offer)
+  lowAge, highAge    seconds since those trades
+  m5, h1, d1         last 5 minutes, hour, day:
+    { avgHigh, avgLow, highVol, lowVol }
+  highalch, exempt (no GE tax)
+  Any price can be null.
+
+ctx
+  cash      your cash stack
+  now       unix seconds
+  membership  'all', 'f2p' or 'p2p'
+  tax(price, item)   GE tax for one item
+
+Return null to skip, a number, or:
+  { score, buy, sell, qty, note }
+Highest score ranks first. Only score is required.
+
+Optional second pass over your top 20:
+function refine(item, history, ctx, result) { ... }
+  history: about 30h of 5-minute points, oldest first
+    { t, high, low, highVol, lowVol }
+  Return the same shape as score().
+  Items outside the top 20 are then dropped.`;
+
+const drawTabs = () => { $('tabs').innerHTML = TABS.map(([k, l, p]) => '<button data-act="tab" data-k="' + k + '"' + (k === tab ? ' aria-current="page"' : '') + '>' + icon(p) + l + '</button>').join(''); };
+const draw = () => {
+  drawTop();
+  if (tab === 'algo' && document.activeElement?.closest?.('#view')) return; // never redraw under someone typing
+  $('view').innerHTML = V[tab](); drawHero();
+};
+const go = k => { tab = k; shown = 40; drawTabs(); document.activeElement?.blur(); draw(); scrollTo(0, 0); };
+
+/* ───────── sheets ───────── */
+const open = (t, html) => { $('sheetT').textContent = t; $('sheetB').innerHTML = html; const d = $('sheet'); if (!d.open) d.showModal(); d.scrollTop = 0; };
+const close = () => $('sheet').open && $('sheet').close();
+let toastT, undoFn;
+function toast(m, undo) { const t = $('toast'); undoFn = undo; ($('sheet').open ? $('sheet') : document.body).append(t); t.innerHTML = '<span>' + esc(m) + '</span>' + (undo ? '<button data-act="undo">Undo</button>' : '<span></span>'); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, undo ? 7000 : 3000); }
+const field = (id, l, v = '', x = 'inputmode="text"') => '<label class="f">' + l + '<input id="' + id + '" value="' + esc(v) + '" autocomplete="off" ' + x + '></label>';
+
+let cur, range = '5m', points = [];
+const itemSheet = id => {
+  const it = byId.get(+id); if (!it) return toast("That item isn't in the current prices");
+  cur = it; const r = ranked.find(x => x.it.id === it.id), w = S.watch.find(x => x.id === it.id);
+  const buy = r?.buy ?? it.low, sell = r?.sell ?? it.high, tax = taxOf(sell, it.exempt), net = buy && sell ? sell - tax - buy : null;
+  const nat = byId.get(561)?.high, alch = it.highalch && it.low && nat ? it.highalch - it.low - nat : null;
+  const kv = (l, v, c = '') => '<div><span>' + l + '</span><b class="' + c + '">' + v + '</b></div>';
+  open(it.name, '<p class="small mute">' + (it.members ? 'Members' : 'Free to play') + (it.examine ? '. ' + esc(it.examine) : '') + '</p><div class="kv">' + kv('Buy at', full(buy)) + kv('Sell at', full(sell)) + kv('Profit each, after tax', net == null ? '–' : plus(net), cls(net)) + kv('Return', net == null ? '–' : (net / buy * 100).toFixed(2) + '%') + '</div>' +
+    '<svg class="chart" id="chart" role="img" aria-label="Price history"></svg><p id="scrub">Loading history</p><div class="seg">' + [['5m', '1 day'], ['1h', '2 weeks'], ['6h', '3 months'], ['24h', '1 year']].map(([k, l]) => '<button data-act="range" data-k="' + k + '" aria-pressed="' + (k === range) + '">' + l + '</button>').join('') + '</div>' +
+    '<div class="kv">' + kv('Traded in 24h', gp(vol(it))) + kv('Buy limit, 4h', full(it.limit)) + kv('Last buy-side trade', ago(it.lowAge)) + kv('Last sell-side trade', ago(it.highAge)) + kv('GE tax each', full(tax)) + kv('High Alch profit', alch == null ? '–' : plus(alch), cls(alch)) + '</div>' +
+    '<h2>Work out a flip</h2>' + '<div class="two">' + field('cB', 'Buy price', full(buy)) + field('cS', 'Sell price', full(sell)) + '</div>' + field('cQ', 'Quantity', full(r?.qty || Math.min(it.limit || 1, Math.max(1, Math.floor(S.cash / (buy || 1)))))) + '<p id="calc" class="note"></p><div class="two"><button class="btn" data-act="log">Log as bought</button><button class="btn alt" data-act="watchT">' + (w ? 'Stop watching' : 'Watch') + '</button></div>' +
+    (w ? '<h2 style="padding-top:24px">Price targets</h2><div class="two">' + field('tB', 'Flag if buy price drops to', w.below ? full(w.below) : '', 'placeholder="None"') + field('tA', 'Flag if sell price rises to', w.above ? full(w.above) : '', 'placeholder="None"') + '</div><button class="btn alt" data-act="target">Save targets</button>' : '') +
+    '<p style="padding-top:20px"><a class="up" target="_blank" rel="noopener" href="https://prices.runescape.wiki/osrs/item/' + it.id + '">Open on the OSRS Wiki</a></p>');
+  calc(); loadChart();
+};
+const nums = () => ({b: parseGp($('cB').value), s: parseGp($('cS').value), q: parseGp($('cQ').value)});
+const calc = () => {
+  const {b, s, q} = nums(); if (!b || !s || !q) return void ($('calc').textContent = 'Enter a price and quantity, such as 1.2m or 500k.');
+  const t = taxOf(s, cur.exempt), p = (s - t - b) * q;
+  $('calc').innerHTML = 'Costs <strong>' + gp(b * q) + '</strong>, tax <strong>' + gp(t * q) + '</strong>, profit <strong class="' + cls(p) + '">' + plus(p) + '</strong>. Break even at ' + full(cur.exempt ? b : breakEven(b)) + '.' + (cur.limit && q > cur.limit ? ' That is over the 4-hour buy limit of ' + full(cur.limit) + '.' : '');
+};
+const breakEven = b => { let s = Math.min(Math.floor(b / .98), b + 5e6); while (s - taxOf(s) < b) s++; while (s > b && s - 1 - taxOf(s - 1) >= b) s--; return s; };
+let chartNo = 0;
+const loadChart = async () => {
+  const n = ++chartNo; $('scrub').textContent = 'Loading history'; points = [];
+  try { const d = await history(cur, range); if (n !== chartNo || !$('chart')) return; points = d.filter(p => p.high != null || p.low != null); }
+  catch { if (n === chartNo && $('scrub')) $('scrub').textContent = "Couldn't load history. Tap a range to try again."; return; }
+  drawChart();
+};
+const drawChart = hover => {
+  const s = $('chart'); if (!s) return;
+  if (points.length < 2) { s.innerHTML = ''; $('scrub').textContent = 'Not enough trades to draw this range.'; return; }
+  const W = s.clientWidth, H = 210, v = points.flatMap(p => [p.high, p.low]).filter(x => x != null), lo = Math.min(...v), hi = Math.max(...v), t0 = points[0].t, t1 = points.at(-1).t;
+  const X = t => (t - t0) / (t1 - t0 || 1) * W, Y = p => 22 + (hi - p) / (hi - lo || 1) * (H - 48);
+  const ln = (k, c) => '<polyline fill="none" stroke="' + c + '" stroke-width="2.2" stroke-linejoin="round" points="' + points.filter(p => p[k] != null).map(p => X(p.t).toFixed(1) + ',' + Y(p[k]).toFixed(1)).join(' ') + '"/>';
+  const tx = (x, y, a, t) => '<text x="' + x + '" y="' + y + '" text-anchor="' + a + '" font-size="13" fill="var(--mute)">' + t + '</text>';
+  const p = hover ?? points.at(-1);
+  s.innerHTML = ln('low', 'var(--mute)') + ln('high', 'var(--accent)') + tx(0, 13, 'start', full(hi)) + tx(0, H - 4, 'start', full(lo)) + (hover ? '<line x1="' + X(p.t) + '" x2="' + X(p.t) + '" y1="18" y2="' + (H - 20) + '" stroke="var(--ink)" stroke-width="1"/>' : '');
+  $('scrub').innerHTML = when(p.t * 1000) + ' · <span class="up">sell ' + full(p.high) + '</span> · buy ' + full(p.low);
+};
+const searchSheet = () => { open('Find an item', '<label class="f">Item name<input id="q" type="search" autocomplete="off" autocapitalize="off" enterkeyhint="search"></label><div id="found"></div>'); find(''); $('q').focus(); };
+const find = q => {
+  q = q.trim().toLowerCase();
+  const L = (q ? items.filter(i => i.name.toLowerCase().includes(q)).sort((a, b) => b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q) || a.name.length - b.name.length) : [...items].sort((a, b) => vol(b) - vol(a))).slice(0, 30);
+  $('found').innerHTML = '<p class="small mute">' + (q ? L.length + (L.length === 30 ? '+' : '') + ' found' : 'Most traded today') + '</p>' + L.map(i => row(i, full(i.low) + ' → ' + full(i.high), gp(vol(i)), 'traded', '')).join('');
+};
+const settingsSheet = () => open('Settings', field('sCash', 'Cash stack', full(S.cash)) + '<label class="f">Sort by<select id="sSort">' + [['score', 'Algorithm score'], ['profit', 'Total profit'], ['roi', 'Return'], ['net', 'Profit each'], ['vol', 'Volume']].map(([k, l]) => '<option value="' + k + '"' + (k === S.sort ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label><div class="two">' + field('sRoi', 'Lowest return, %', S.minRoi || '', 'inputmode="decimal" placeholder="Any"') + field('sVol', 'Lowest daily volume', S.minVol ? full(S.minVol) : '', 'placeholder="Any"') + '</div>' + field('sMax', 'Highest item price', S.maxPrice ? full(S.maxPrice) : '', 'placeholder="Any"') + '<button class="btn" data-act="saveSet">Save</button><h2 style="padding-top:28px">Backup</h2><p class="small mute" style="padding:6px 0 12px">Everything is stored on this device only. Copy a backup before you clear Safari data or change phones.</p><button class="btn alt" data-act="backup">Copy backup</button><label class="f">Restore from a backup<textarea id="sIn" placeholder="Paste it here"></textarea></label><button class="btn alt" data-act="restore">Restore</button><p class="small mute" style="padding-top:22px">Prices come from the OSRS Wiki and RuneLite. This app isn\'t affiliated with Jagex.</p>');
+const tradeSheet = id => {
+  const t = S.trades.find(x => x.id === id); if (!t) return;
+  open(t.name, '<div class="two">' + field('eB', 'Bought at', full(t.buy)) + field('eQ', 'Quantity', full(t.qty)) + '</div>' + (t.soldAt ? field('eS', 'Sold at', full(t.sell)) + '<button class="btn" data-act="tSave" data-id="' + t.id + '">Save changes</button>' : '<div class="two">' + field('eS', 'Sold at', full(byId.get(t.item)?.high ?? t.target)) + field('eN', 'How many sold', full(t.qty)) + '</div><button class="btn" data-act="tSell" data-id="' + t.id + '">Mark as sold</button><p style="padding-top:10px"><button class="btn alt" data-act="tSave" data-id="' + t.id + '">Save purchase changes</button></p>') + '<p style="padding-top:10px"><button class="btn alt down" data-act="tDel" data-id="' + t.id + '">Delete trade</button></p>');
+};
+const copy = async (t, m) => { try { await navigator.clipboard.writeText(t); toast(m); } catch { toast("Couldn't copy here"); } };
+const msg = (t, c = '') => { const e = $('algoMsg'); if (e) { e.className = 'small ' + c; e.textContent = t; } };
+
+const A = {
+  refresh, search: searchSheet, settings: settingsSheet, close,
+  tab: d => go(d.k), more: () => { shown += 60; draw(); },
+  who: d => { S.who = d.k; save(); rerank(); },
+  item: d => itemSheet(d.id), trade: d => tradeSheet(d.id),
+  range: d => { range = d.k; document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === range)); loadChart(); },
+  undo: () => { undoFn?.(); $('toast').hidden = true; save(); draw(); },
+  watchT: () => { const i = S.watch.findIndex(w => w.id === cur.id); if (i < 0) S.watch.push({id: cur.id, name: cur.name}); else { const [w] = S.watch.splice(i, 1); toast('Stopped watching ' + cur.name, () => S.watch.push(w)); } save(); draw(); const y = $('sheet').scrollTop; itemSheet(cur.id); $('sheet').scrollTop = y; },
+  target: () => {
+    const w = S.watch.find(x => x.id === cur.id), v = ['tB', 'tA'].map(k => $(k).value.trim() ? parseGp($(k).value) : 0);
+    if (v.includes(null)) return toast('Use a price such as 1.2m or 500k');
+    [w.below, w.above] = v; save(); draw(); close(); toast('Targets saved');
+  },
+  log: () => { const {b, s, q} = nums(); if (!b || !q) return toast('Enter a buy price and quantity'); S.trades.unshift({id: uid(), item: cur.id, name: cur.name, qty: q, buy: b, target: s, at: Date.now()}); save(); close(); go('trades'); toast('Logged ' + full(q) + ' ' + cur.name); },
+  tSave: d => { const t = S.trades.find(x => x.id === d.id), b = parseGp($('eB').value), q = parseGp($('eQ').value), s = parseGp($('eS').value); if (!b || !q || (t.soldAt && !s)) return toast('Check the numbers'); t.buy = b; t.qty = q; if (t.soldAt) t.sell = s; save(); close(); draw(); },
+  tSell: d => {
+    const t = S.trades.find(x => x.id === d.id), b = parseGp($('eB').value), q = parseGp($('eQ').value), s = parseGp($('eS').value), n = parseGp($('eN').value);
+    if (!b || !q || !s || !n || n > q) return toast('Check the numbers');
+    t.buy = b; t.qty = q;
+    if (n < q) { t.qty = q - n; S.trades.unshift({...t, id: uid(), qty: n, sell: s, soldAt: Date.now()}); } else { t.sell = s; t.soldAt = Date.now(); }
+    save(); close(); draw(); toast('Sale logged');
+  },
+  tDel: d => { const i = S.trades.findIndex(x => x.id === d.id), [t] = S.trades.splice(i, 1); save(); close(); draw(); toast('Trade deleted', () => S.trades.splice(i, 0, t)); },
+  saveSet: () => {
+    const v = k => $(k).value.trim() ? parseGp($(k).value) : 0, c = v('sCash'), vol = v('sVol'), mx = v('sMax'), roi = $('sRoi').value.trim() ? +$('sRoi').value : 0;
+    if (!c || vol == null || mx == null || !isFinite(roi)) return toast('Use numbers such as 10m or 500k');
+    Object.assign(S, {cash: c, minVol: vol, maxPrice: mx, minRoi: roi, sort: $('sSort').value}); save(); close(); rerank();
+  },
+  backup: () => copy(JSON.stringify({app: KEY, ...S}), 'Backup copied'),
+  restore: () => {
+    let o; try { o = JSON.parse($('sIn').value); } catch {}
+    if (o?.app !== KEY) return toast("That isn't a backup from this app");
+    const old = S; delete o.app; S = clean(o); save(); close(); rerank(); toast('Backup restored', () => { S = old; rerank(); });
+  },
+  test: async () => { msg('Running'); try { const r = await rank($('code').value); msg(full(r.length) + ' of ' + full(items.length) + ' items pass.' + (r[0] ? ' Top: ' + r.slice(0, 3).map(x => x.it.name).join(', ') + '.' : ''), 'up'); } catch (e) { msg(e.message, 'down'); } },
+  use: async () => {
+    const c = $('code').value, b = document.activeElement; b?.blur(); msg('Running');
+    try { await rank(c); } catch (e) { return msg(e.message + '. Your previous algorithm is still in use.', 'down'); }
+    S.algo = c; S.draft = null; S.algoName = $('algoName').value.trim() || 'My algorithm'; save(); await rerank(); go('flips'); toast('Now ranking with ' + S.algoName);
+  },
+  starter: () => { const old = $('code').value; $('code').value = S.draft = STARTER; save(); msg("You have changes that aren't in use yet."); toast('Starter code loaded', () => { S.draft = old; document.activeElement?.blur(); }); },
+  copySpec: () => copy(SPEC, 'Guide copied')
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) A[b.dataset.act]?.(b.dataset); else if (e.target === $('sheet')) close(); });
+document.addEventListener('input', e => {
+  const i = e.target.id;
+  if (i === 'q') find(e.target.value); else if (/^c[BSQ]$/.test(i)) calc();
+  else if (i === 'code') { S.draft = e.target.value; save(); msg("You have changes that aren't in use yet."); }
+});
+document.addEventListener('error', e => { const t = e.target; if (t.tagName === 'IMG' && t.dataset.l) t.replaceWith(t.dataset.l); }, true);
+const scrubAt = e => { const s = e.target.closest?.('#chart'); if (!s || points.length < 2) return; const b = s.getBoundingClientRect(), t = points[0].t + (e.clientX - b.left) / b.width * (points.at(-1).t - points[0].t); drawChart(points.reduce((a, p) => Math.abs(p.t - t) < Math.abs(a.t - t) ? p : a)); };
+document.addEventListener('pointermove', scrubAt); document.addEventListener('pointerdown', scrubAt);
+let lastW = innerWidth; addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; drawHero(); if ($('sheet').open) drawChart(); } });
+
+/* ───────── start: last saved prices, or one first load. After that, only Refresh updates. ───────── */
+drawTabs(); draw();
+(async () => {
+  const s = await kvGet('snap');
+  if (s?.latest) { build(s); live = true; await rerank(); } else await refresh();
+})();
+}
+</script>
+</body>
+</html>
